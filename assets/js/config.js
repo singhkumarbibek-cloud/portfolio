@@ -70,15 +70,37 @@ export const DEMO_PROJECTS = [
 export const isConfigured = () =>
   Boolean(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey);
 
-let _client = null;
+const _clients = new Map();
 
-/** Lazily create (and cache) the Supabase client. */
-export async function getSupabase() {
+/**
+ * Lazily create (and cache) the Supabase client.
+ * `persistSession: true` is only used by the admin page; public pages stay
+ * session-free so an old admin login can't trigger token-refresh errors.
+ */
+export async function getSupabase({ persistSession = false } = {}) {
   if (!isConfigured()) return null;
-  if (_client) return _client;
+
+  const cacheKey = persistSession ? "auth" : "public";
+  if (_clients.has(cacheKey)) return _clients.get(cacheKey);
+
   const { createClient } = await import(
     "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"
   );
-  _client = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
-  return _client;
+
+  const client = createClient(
+    CONFIG.supabaseUrl,
+    CONFIG.supabaseAnonKey,
+    persistSession
+      ? {}
+      : {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+        }
+  );
+
+  _clients.set(cacheKey, client);
+  return client;
 }

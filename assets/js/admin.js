@@ -493,7 +493,7 @@ async function init() {
   }
 
   try {
-    client = await getSupabase();
+    client = await getSupabase({ persistSession: true });
   } catch (error) {
     console.error(error);
     showView("setup");
