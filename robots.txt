@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+
+# Replace with your real address after deploying.
+Sitemap: https://singhkumarbibek-cloud.github.io/portfolio/sitemap.xml

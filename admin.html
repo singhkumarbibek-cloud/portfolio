@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Admin — Bibek Kumar Singh</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+    <link rel="stylesheet" href="assets/css/admin.css" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("theme");
+          var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          document.documentElement.dataset.theme = saved || (prefersDark ? "dark" : "light");
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="admin-body">
+    <!-- Shown until we know whether Supabase is configured -->
+    <div class="admin-center" id="loading-view">
+      <p class="admin-muted">Loading…</p>
+    </div>
+
+    <!-- Setup instructions when config.js is empty -->
+    <div class="admin-center is-hidden" id="setup-view">
+      <div class="admin-card setup-card">
+        <p class="eyebrow">One-time setup</p>
+        <h1 class="setup-title">Connect your database</h1>
+        <p class="admin-muted">
+          The admin panel needs a free Supabase project. Follow these steps once,
+          then this page becomes your private editor.
+        </p>
+        <ol class="setup-steps">
+          <li>Create a project at <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a>.</li>
+          <li>Open <strong>SQL Editor</strong> and run <code>supabase/schema.sql</code> from this repo.</li>
+          <li>In <strong>Authentication → Users</strong>, add your email and a password.</li>
+          <li>Copy your <strong>Project URL</strong> and <strong>anon public key</strong> into <code>assets/js/config.js</code>.</li>
+          <li>Reload this page and sign in.</li>
+        </ol>
+        <div class="setup-actions">
+          <a class="btn btn-primary" href="index.html">Back to site</a>
+        </div>
+        <p class="admin-hint">
+          Full walkthrough: see <code>README.md</code> in the project folder.
+        </p>
+      </div>
+    </div>
+
+    <!-- Login -->
+    <div class="admin-center is-hidden" id="login-view">
+      <div class="admin-card login-card">
+        <a class="brand" href="index.html">
+          <span class="brand-mark" aria-hidden="true">B</span>
+          <span>Bibek Kumar Singh</span>
+        </a>
+        <h1 class="login-title">Sign in</h1>
+        <p class="admin-muted login-sub">
+          This area is private. Use the account you created in Supabase.
+        </p>
+
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" type="email" autocomplete="username" required placeholder="you@example.com" />
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••" />
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" id="login-submit">Sign in</button>
+          <div class="form-status" id="login-status" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div class="is-hidden" id="app-view">
+      <header class="admin-header">
+        <div class="container admin-header-inner">
+          <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true">B</span>
+            <span>Admin</span>
+          </a>
+          <div class="admin-header-actions">
+            <a class="btn btn-ghost btn-sm" href="index.html">View site</a>
+            <button class="btn btn-ghost btn-sm" id="sign-out" type="button">Sign out</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="container admin-main">
+        <nav class="tabs" aria-label="Admin sections">
+          <button class="tab is-active" data-tab="projects" type="button">Projects</button>
+          <button class="tab" data-tab="content" type="button">Page text</button>
+          <button class="tab" data-tab="messages" type="button">
+            Messages <span class="badge is-hidden" id="message-count">0</span>
+          </button>
+        </nav>
+
+        <!-- Projects -->
+        <section class="panel is-active" id="panel-projects">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Projects</h2>
+              <p class="admin-muted">These appear in the “Selected projects” section.</p>
+            </div>
+            <button class="btn btn-primary" id="new-project" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+              New project
+            </button>
+          </div>
+          <div id="projects-list" class="admin-list"></div>
+        </section>
+
+        <!-- Page text -->
+        <section class="panel" id="panel-content">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Page text</h2>
+              <p class="admin-muted">Edit the words on your site. Changes go live immediately.</p>
+            </div>
+          </div>
+
+          <form id="settings-form" class="admin-card settings-grid">
+            <div class="field">
+              <label for="s-name">Your name</label>
+              <input id="s-name" name="name" type="text" maxlength="80" />
+            </div>
+            <div class="field">
+              <label for="s-role">Role / focus</label>
+              <input id="s-role" name="role" type="text" maxlength="80" />
+            </div>
+            <div class="field field-wide">
+              <label for="s-tagline">Hero tagline</label>
+              <input id="s-tagline" name="tagline" type="text" maxlength="160" />
+            </div>
+            <div class="field">
+              <label for="s-location">Location</label>
+              <input id="s-location" name="location" type="text" maxlength="80" />
+            </div>
+            <div class="field">
+              <label for="s-availability">Status</label>
+              <input id="s-availability" name="availability" type="text" maxlength="80" />
+            </div>
+            <div class="field">
+              <label for="s-email">Contact email</label>
+              <input id="s-email" name="email" type="email" maxlength="120" />
+            </div>
+            <div class="field">
+              <label for="s-github">GitHub URL</label>
+              <input id="s-github" name="github" type="url" maxlength="200" placeholder="https://github.com/…" />
+            </div>
+            <div class="field">
+              <label for="s-linkedin">LinkedIn URL</label>
+              <input id="s-linkedin" name="linkedin" type="url" maxlength="200" placeholder="https://linkedin.com/in/…" />
+            </div>
+            <div class="field">
+              <label for="s-twitter">X / Twitter URL</label>
+              <input id="s-twitter" name="twitter" type="url" maxlength="200" placeholder="https://x.com/…" />
+            </div>
+            <div class="field field-wide">
+              <label for="s-about">About text <span class="admin-muted">(blank line = new paragraph)</span></label>
+              <textarea id="s-about" name="about" rows="9"></textarea>
+            </div>
+
+            <div class="settings-actions">
+              <button class="btn btn-primary" type="submit" id="save-settings">Save changes</button>
+              <span class="admin-muted" id="settings-note"></span>
+            </div>
+          </form>
+        </section>
+
+        <!-- Messages -->
+        <section class="panel" id="panel-messages">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Messages</h2>
+              <p class="admin-muted">People who used the contact form.</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="refresh-messages" type="button">Refresh</button>
+          </div>
+          <div id="messages-list" class="admin-list"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Project editor -->
+    <dialog class="admin-dialog" id="project-dialog">
+      <form method="dialog" id="project-form" novalidate>
+        <div class="dialog-head">
+          <h2 id="project-dialog-title">New project</h2>
+          <button class="icon-btn" type="button" id="close-dialog" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+
+        <input type="hidden" name="id" />
+
+        <div class="field">
+          <label for="p-title">Title</label>
+          <input id="p-title" name="title" type="text" required maxlength="120" placeholder="Project name" />
+        </div>
+        <div class="field">
+          <label for="p-description">Description</label>
+          <textarea id="p-description" name="description" rows="4" maxlength="600" placeholder="What it is, who it's for, why it matters."></textarea>
+        </div>
+        <div class="field">
+          <label for="p-tags">Tags <span class="admin-muted">(comma separated)</span></label>
+          <input id="p-tags" name="tags" type="text" placeholder="React, Node.js, Supabase" />
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="p-url">Live URL</label>
+            <input id="p-url" name="url" type="url" placeholder="https://…" />
+          </div>
+          <div class="field">
+            <label for="p-repo">Source URL</label>
+            <input id="p-repo" name="repo_url" type="url" placeholder="https://github.com/…" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="p-image">Image URL <span class="admin-muted">(optional)</span></label>
+          <input id="p-image" name="image_url" type="url" placeholder="https://…" />
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="p-order">Sort order <span class="admin-muted">(lower first)</span></label>
+            <input id="p-order" name="sort_order" type="number" step="1" value="0" />
+          </div>
+          <div class="field checkbox-field">
+            <label for="p-published" class="checkbox-label">
+              <input id="p-published" name="published" type="checkbox" checked />
+              <span>Visible on site</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" id="cancel-dialog">Cancel</button>
+          <button class="btn btn-primary" type="submit" id="save-project">Save project</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="assets/js/admin.js"></script>
+  </body>
+</html>
