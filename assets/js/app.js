@@ -13,6 +13,9 @@ import {
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const finePointer = window.matchMedia("(pointer: fine)").matches;
+
 const escapeHtml = (str = "") =>
   String(str).replace(/[&<>"']/g, (ch) => {
     switch (ch) {
@@ -48,7 +51,11 @@ const safeUrl = (url) => {
 let settings = { ...DEFAULT_SETTINGS };
 
 async function loadContent() {
+  const demoParam = new URLSearchParams(window.location.search).get("demo");
+  const demo = demoParam !== null;
+  const forceDemo = demoParam === "all";
   const client = await getSupabase();
+
   if (!client) {
     applySettings(settings);
     renderProjects(DEMO_PROJECTS);
@@ -73,11 +80,19 @@ async function loadContent() {
     }
 
     applySettings(settings);
-    renderProjects(projects?.length ? projects : []);
+
+    const list = forceDemo
+      ? DEMO_PROJECTS
+      : projects?.length
+        ? projects
+        : demo
+          ? DEMO_PROJECTS
+          : [];
+    renderProjects(list);
   } catch (error) {
     console.error("Could not load content from Supabase:", error);
     applySettings(settings);
-    renderProjects(DEMO_PROJECTS);
+    renderProjects(demo ? DEMO_PROJECTS : []);
   }
 }
 
@@ -87,6 +102,9 @@ function applySettings(values) {
     const value = values[key];
     if (!value) return;
 
+    // The hero title is split into animated words separately.
+    if (el.classList.contains("hero-title")) return;
+
     if (key === "email") {
       el.setAttribute("href", `mailto:${value}`);
       const label = el.querySelector("[data-email-text]") || el;
@@ -95,6 +113,16 @@ function applySettings(values) {
       el.textContent = value;
     }
   });
+
+  const title = $(".hero-title");
+  if (title && values.name && title.dataset.rawName !== values.name) {
+    title.dataset.rawName = values.name;
+    const current = title.textContent.trim().replace(/\s+/g, " ");
+    if (current !== values.name) {
+      title.textContent = values.name;
+      splitHeroTitle(true);
+    }
+  }
 
   const aboutEl = $("[data-setting-html='about']");
   if (aboutEl && values.about) {
@@ -147,11 +175,11 @@ function renderSocials(values) {
 
   const icons = {
     github:
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5C4 13 7 15 10 15a4.8 4.8 0 0 0-1 3.5V22"/><path d="M9 18c-4.5 2-5-2-7-2"/></svg>',
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5C4 13 7 15 10 15a4.8 4.8 0 0 0-1 3.5V22"/><path d="M9 18c-4.5 2-5-2-7-2"/></svg>',
     linkedin:
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6Z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>',
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6Z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>',
     twitter:
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2Z"/></svg>',
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2Z"/></svg>',
   };
 
   wrap.innerHTML = links
@@ -175,6 +203,8 @@ function renderProjects(projects) {
 
   grid.innerHTML = projects
     .map((project, index) => {
+      const number = String(index + 1).padStart(2, "0");
+
       const tags = (project.tags || [])
         .map((tag) => `<li class="tag">${escapeHtml(tag)}</li>`)
         .join("");
@@ -189,47 +219,88 @@ function renderProjects(projects) {
               repo
             )}" target="_blank" rel="noopener noreferrer" aria-label="Source code for ${escapeHtml(
               project.title
-            )}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5C4 13 7 15 10 15a4.8 4.8 0 0 0-1 3.5V22"/><path d="M9 18c-4.5 2-5-2-7-2"/></svg></a>`
+            )}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5C4 13 7 15 10 15a4.8 4.8 0 0 0-1 3.5V22"/><path d="M9 18c-4.5 2-5-2-7-2"/></svg></a>`
           : "",
         url
           ? `<a href="${escapeHtml(
               url
             )}" target="_blank" rel="noopener noreferrer" aria-label="Visit ${escapeHtml(
               project.title
-            )}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg></a>`
+            )}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg></a>`
           : "",
       ].join("");
 
-      return `
-        <article class="project-card reveal" style="--delay: ${
-          index * 70
-        }ms">
-          ${
+      const mediaInner = image
+        ? `<img src="${escapeHtml(
             image
-              ? `<img class="project-image" src="${escapeHtml(
-                  image
-                )}" alt="" loading="lazy" />`
-              : ""
-          }
-          <div class="project-top">
-            <span class="project-number">${String(index + 1).padStart(
-              2,
-              "0"
-            )}</span>
-            ${links ? `<div class="project-links">${links}</div>` : ""}
+          )}" alt="${escapeHtml(project.title)}" loading="lazy" />`
+        : `<div class="project-placeholder" aria-hidden="true"><span>${number}</span></div>`;
+
+      const media = url
+        ? `<a class="project-media" href="${escapeHtml(
+            url
+          )}" target="_blank" rel="noopener noreferrer" aria-label="Visit ${escapeHtml(
+            project.title
+          )}">${mediaInner}<span class="project-view">View project</span></a>`
+        : `<div class="project-media">${mediaInner}</div>`;
+
+      return `
+        <article class="project-card ${index === 0 ? "is-featured" : ""} reveal" style="--delay: ${
+        index * 80
+      }ms">
+          ${media}
+          <div class="project-body">
+            <div class="project-top">
+              <span class="project-index">${number} — Project</span>
+              ${links ? `<div class="project-links">${links}</div>` : ""}
+            </div>
+            <h3>${escapeHtml(project.title)}</h3>
+            ${
+              project.description
+                ? `<p>${escapeHtml(project.description)}</p>`
+                : ""
+            }
+            ${tags ? `<ul class="tags">${tags}</ul>` : ""}
           </div>
-          <h3>${escapeHtml(project.title)}</h3>
-          ${
-            project.description
-              ? `<p>${escapeHtml(project.description)}</p>`
-              : ""
-          }
-          ${tags ? `<ul class="tags">${tags}</ul>` : ""}
         </article>`;
     })
     .join("");
 
   observeReveals();
+  initTilt();
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Hero title                                                                */
+/* -------------------------------------------------------------------------- */
+
+function splitHeroTitle(force = false) {
+  const title = $(".hero-title");
+  if (!title) return;
+  if (title.dataset.split === "true" && !force) return;
+
+  const text = title.textContent.trim().replace(/\s+/g, " ");
+  if (!text) return;
+
+  title.textContent = "";
+
+  text.split(" ").forEach((word, index, all) => {
+    const outer = document.createElement("span");
+    outer.className = "word";
+
+    const inner = document.createElement("span");
+    inner.className = "word-inner";
+    inner.style.setProperty("--i", index);
+    inner.textContent = word;
+
+    outer.appendChild(inner);
+    title.appendChild(outer);
+
+    // Keep spaces in textContent so the title can be read/rebuilt later.
+    if (index < all.length - 1) title.appendChild(document.createTextNode(" "));
+  });
+
+  title.dataset.split = "true";
 }
 
 /* -------------------------------------------------------------------------- */
@@ -242,10 +313,13 @@ function initTheme() {
 
   const sync = () => {
     const isDark = root.dataset.theme === "dark";
-    toggle?.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+    toggle?.setAttribute(
+      "aria-label",
+      isDark ? "Switch to light mode" : "Switch to dark mode"
+    );
     $('meta[name="theme-color"]')?.setAttribute(
       "content",
-      isDark ? "#12110e" : "#f8f6f1"
+      isDark ? "#07070b" : "#f5f0e6"
     );
   };
 
@@ -261,7 +335,7 @@ function initTheme() {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Navigation & motion                                                       */
+/*  Navigation                                                                */
 /* -------------------------------------------------------------------------- */
 
 function initNav() {
@@ -271,12 +345,13 @@ function initNav() {
 
   const setOpen = (open) => {
     links?.classList.toggle("is-open", open);
+    document.documentElement.classList.toggle("nav-open", open);
     toggle?.setAttribute("aria-expanded", String(open));
     toggle?.setAttribute("aria-label", open ? "Close menu" : "Open menu");
   };
 
   toggle?.addEventListener("click", () => {
-    setOpen(!links.classList.contains("is-open"));
+    setOpen(!links?.classList.contains("is-open"));
   });
 
   links?.addEventListener("click", (event) => {
@@ -291,9 +366,145 @@ function initNav() {
     if (window.innerWidth > 720) setOpen(false);
   });
 
-  const onScroll = () => header?.classList.toggle("is-scrolled", window.scrollY > 8);
+  const onScroll = () =>
+    header?.classList.toggle("is-scrolled", window.scrollY > 8);
   onScroll();
   window.addEventListener("scroll", onScroll, { passive: true });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Scroll UI                                                                 */
+/* -------------------------------------------------------------------------- */
+
+function initScrollUI() {
+  const bar = $("#scroll-progress");
+  const sections = $$("main section[id]");
+  const navLinks = $$(".nav-links a");
+
+  let raf;
+  const update = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = max > 0 ? (window.scrollY / max) * 100 : 0;
+    bar?.style.setProperty("--progress", `${progress}%`);
+    raf = 0;
+  };
+
+  const onScroll = () => {
+    if (!raf) raf = requestAnimationFrame(update);
+  };
+
+  update();
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const id = entry.target.id;
+          navLinks.forEach((link) => {
+            link.classList.toggle("is-active", link.getAttribute("href") === `#${id}`);
+          });
+        });
+      },
+      { rootMargin: "-45% 0px -50% 0px", threshold: 0 }
+    );
+
+    sections.forEach((section) => observer.observe(section));
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Motion                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function initSpotlight() {
+  const el = $("#spotlight");
+  if (!el || reduceMotion || !finePointer) {
+    el?.remove();
+    return;
+  }
+
+  let raf;
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        document.documentElement.style.setProperty("--mx", `${event.clientX}px`);
+        document.documentElement.style.setProperty("--my", `${event.clientY}px`);
+        raf = 0;
+      });
+    },
+    { passive: true }
+  );
+}
+
+function initMagnetic() {
+  if (reduceMotion || !finePointer) return;
+
+  $$("[data-magnetic]").forEach((el) => {
+    if (el.dataset.magneticBound) return;
+    el.dataset.magneticBound = "true";
+
+    el.addEventListener("pointermove", (event) => {
+      const rect = el.getBoundingClientRect();
+      const x = (event.clientX - rect.left - rect.width / 2) * 0.16;
+      const y = (event.clientY - rect.top - rect.height / 2) * 0.22;
+      el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+    });
+
+    el.addEventListener("pointerleave", () => {
+      el.style.transform = "";
+    });
+  });
+}
+
+function initParallax() {
+  if (reduceMotion || !finePointer) return;
+
+  const items = $$("[data-parallax]");
+  if (!items.length) return;
+
+  let raf;
+  const update = () => {
+    const y = window.scrollY;
+    items.forEach((el) => {
+      const factor = parseFloat(el.dataset.parallax) || 0.05;
+      el.style.transform = `translate3d(0, ${(y * factor).toFixed(2)}px, 0)`;
+    });
+    raf = 0;
+  };
+
+  const onScroll = () => {
+    if (!raf) raf = requestAnimationFrame(update);
+  };
+
+  update();
+  window.addEventListener("scroll", onScroll, { passive: true });
+}
+
+function initTilt() {
+  if (reduceMotion || !finePointer) return;
+
+  $$(".project-card").forEach((card) => {
+    if (card.dataset.tiltBound) return;
+    card.dataset.tiltBound = "true";
+
+    card.addEventListener("pointermove", (event) => {
+      const rect = card.getBoundingClientRect();
+      const px = (event.clientX - rect.left) / rect.width - 0.5;
+      const py = (event.clientY - rect.top) / rect.height - 0.5;
+      card.style.setProperty("--ry", `${(px * 7).toFixed(2)}deg`);
+      card.style.setProperty("--rx", `${(-py * 7).toFixed(2)}deg`);
+    });
+
+    card.addEventListener("pointerleave", () => {
+      card.style.setProperty("--ry", "0deg");
+      card.style.setProperty("--rx", "0deg");
+    });
+  });
 }
 
 let revealObserver;
@@ -321,6 +532,30 @@ function observeReveals() {
   }
 
   items.forEach((el) => revealObserver.observe(el));
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Portrait                                                                  */
+/* -------------------------------------------------------------------------- */
+
+function initPhoto() {
+  const img = $("#hero-photo");
+  if (!img) return;
+
+  const url = safeUrl(CONFIG.photoUrl || "");
+  if (!url) return;
+
+  img.addEventListener(
+    "error",
+    () => {
+      img.hidden = true;
+      img.removeAttribute("src");
+    },
+    { once: true }
+  );
+
+  img.src = url;
+  img.hidden = false;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -373,7 +608,10 @@ function initContactForm() {
       try {
         const response = await fetch("https://api.web3forms.com/submit", {
           method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
           body: JSON.stringify({
             access_key: CONFIG.web3formsKey,
             subject: `New message from ${name}`,
@@ -394,7 +632,9 @@ function initContactForm() {
     if (isConfigured()) {
       try {
         const client = await getSupabase();
-        const { error } = await client.from("messages").insert({ name, email, message });
+        const { error } = await client
+          .from("messages")
+          .insert({ name, email, message });
         if (!error) delivered = true;
         else errors.push(error.message);
       } catch (error) {
@@ -411,7 +651,10 @@ function initContactForm() {
     }
 
     if (delivered) {
-      show("Thanks for reaching out — your message has been sent. I'll reply soon.", "success");
+      show(
+        "Thanks for reaching out — your message has been sent. I'll reply soon.",
+        "success"
+      );
       form.reset();
     } else {
       console.error("Contact form failed:", errors);
@@ -434,6 +677,12 @@ $("#year") && ($("#year").textContent = new Date().getFullYear());
 
 initTheme();
 initNav();
+initScrollUI();
+initSpotlight();
+initMagnetic();
+initParallax();
+initPhoto();
+splitHeroTitle();
 initContactForm();
 observeReveals();
 loadContent();

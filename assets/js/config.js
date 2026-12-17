@@ -16,6 +16,10 @@ export const CONFIG = {
   // Your live address, used for canonical/SEO links.
   // e.g. "https://yourname.github.io/portfolio"
   siteUrl: "https://singhkumarbibek-cloud.github.io/portfolio/",
+
+  // Optional: a portrait for the hero. Leave empty to show the gold monogram.
+  // Example: "assets/img/portrait.jpg"
+  photoUrl: "",
 };
 
 /* Default content shown before Supabase is connected, and used to seed
